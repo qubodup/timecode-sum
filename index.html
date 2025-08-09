@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Timecode Sum — add up hours minutes seconds timecodes</title>
+  <meta name="description" content="Minimal tool to sum lists or TSV columns of timecodes (hh:mm:ss, mm:ss or ss). Marks invalid columns.">
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial;line-height:1.4}
+    body{padding:18px;max-width:900px;margin:0 auto;color:#111}
+    h1{font-size:1.1rem;margin:0 0 10px}
+    form{display:block}
+    textarea{width:100%;box-sizing:border-box;font-family:monospace;padding:10px;border:1px solid #ccc;border-radius:6px}
+    button{margin-top:8px;padding:8px 12px;border-radius:6px;border:1px solid #444;background:#f3f3f3;cursor:pointer}
+    pre#out{white-space:pre-wrap;padding:10px;border-radius:6px;border:1px solid #e0e0e0;background:#fafafa;font-family:monospace;margin-top:12px}
+    .ok{color:green}
+    .bad{color:#b11}
+    footer{font-size:0.85rem;color:#555;margin-top:10px}
+  </style>
+</head>
+<body>
+  <h1>Timecode Sum — add up hours minutes seconds (hh:mm:ss etc.) timecodes</h1>
+  <form id="form" onsubmit="return false;">
+    <label for="input">Paste times (one row per line). Use tabs for columns (TSV, what you usually get when you CTRL+C/CMD+C a table). Accepts <code>hh:mm:ss</code>, <code>mm:ss</code> or <code>ss</code>.</label>
+    <textarea id="input" rows="12" aria-label="times input">56:12	1:29:58
+57:20	1:09:31
+54:54	1:05:58
+test	1:14:46
+1:02:43	1:01:46</textarea>
+    <br>
+    <button id="go">Sum</button>
+  </form>
+  <pre id="out" aria-live="polite"></pre>
+  <footer>Tool for easily adding timecodes.</footer>
+
+  <script>
+  function parseTime(str){
+    const parts = str.split(':');
+    if(parts.length === 3 && parts.every(p => /^\d+$/.test(p)))
+      return (+parts[0])*3600 + (+parts[1])*60 + (+parts[2]);
+    if(parts.length === 2 && parts.every(p => /^\d+$/.test(p)))
+      return (+parts[0])*60 + (+parts[1]);
+    if(parts.length === 1 && /^\d+$/.test(parts[0]))
+      return (+parts[0]);
+    return null;
+  }
+
+  document.getElementById('go').addEventListener('click', ()=>{
+    const raw = document.getElementById('input').value.replace(/\r/g,'').trim();
+    if(!raw){ document.getElementById('out').textContent=''; return; }
+
+    const lines = raw.split(/\n+/);
+    const cols = lines[0].split(/\t/).length;
+    let totals = Array(cols).fill(0);
+    let validCols = Array(cols).fill(true);
+
+    lines.forEach(line => {
+      const fields = line.split(/\t/);
+      for(let c=0;c<cols;c++){
+        if(!validCols[c]) continue;
+        const f = (fields[c]||'').trim();
+        const secs = parseTime(f);
+        if(secs === null){ validCols[c] = false; }
+        else totals[c] += secs;
+      }
+    });
+
+    let output = '';
+    for(let i=0;i<cols;i++){
+      if(!validCols[i]){
+        output += 'Column ' + (i+1) + ': contains input that does not match hh:mm:ss/mm:ss/ss format\n';
+      } else {
+        const t = totals[i];
+        const h = Math.floor(t/3600);
+        const m = Math.floor((t%3600)/60);
+        const s = t%60;
+        output += 'Column ' + (i+1) + ': ' + h + 'h ' + m + 'm ' + s + 's\n';
+      }
+    }
+    document.getElementById('out').textContent = output.trim();
+  });
+  </script>
+</body>
+</html>
